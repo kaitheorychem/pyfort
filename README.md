@@ -73,7 +73,10 @@ fpm test bench_capi --profile release     # core 直接と C API 経由の速度
 ### 変換の規約
 - 派生型は **ハンドル** (`void*`) で渡す。`create`/`destroy` で寿命を管理 (`c_loc` / `c_f_pointer`)
 - 配列は **長さ + 先頭アドレス**。`x(n)` で受けて core の `x(:)` にそのまま渡す (コピーなし)
-- optional 引数は「負なら省略」などの規約で変換
+- optional 引数は `optional` のまま `bind(C)` に書ける (Fortran 2018)。C からは NULL、Python からは `None` で省略になり、
+  core の optional 引数にそのまま渡せる
+- ハンドルの取り出しと配列長の確認は `deref` にまとめてあるので、関数を足すときは
+  「C 型での引数宣言 + `stat = deref(h, c, n)` + core の呼び出し」を書けばよい
 - 戻り値は int ステータス (0 正常 / 負 C API 層のエラー / 正 core のエラー)
 
 ### Python 用の共有ライブラリを作る

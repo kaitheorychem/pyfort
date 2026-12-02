@@ -5,7 +5,8 @@ module capi_chain_iface
     function fortlib_chain_create(n, k, dt) result(h) bind(C)
       import
       integer(c_int), value :: n
-      real(c_double), value :: k, dt
+      real(c_double), intent(in), optional :: k
+      real(c_double), intent(in), optional :: dt
       type(c_ptr) :: h
     end function
     subroutine fortlib_chain_destroy(h) bind(C)

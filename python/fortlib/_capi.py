@@ -29,13 +29,19 @@ def _decl(name, argtypes, restype):
     return f
 
 
-chain_create = _decl("fortlib_chain_create", [c_int, c_double, c_double], c_void_p)
+c_double_p = ctypes.POINTER(c_double)  # optional 引数: None を渡すと NULL (=省略)
+chain_create = _decl("fortlib_chain_create", [c_int, c_double_p, c_double_p], c_void_p)
 chain_destroy = _decl("fortlib_chain_destroy", [c_void_p], None)
 chain_size = _decl("fortlib_chain_size", [c_void_p], c_int)
 chain_set_positions = _decl("fortlib_chain_set_positions", [c_void_p, c_int, dvec], c_int)
 chain_get_state = _decl("fortlib_chain_get_state", [c_void_p, c_int, dvec, dvec], c_int)
 chain_run = _decl("fortlib_chain_run", [c_void_p, c_int], c_int)
 chain_energy = _decl("fortlib_chain_energy", [c_void_p, ctypes.POINTER(c_double)], c_int)
+
+
+def optional(x: float | None):
+    """optional 引数用: None ならそのまま (NULL)、値があればポインタにして渡す"""
+    return None if x is None else ctypes.byref(c_double(x))
 
 
 class FortlibError(RuntimeError):
