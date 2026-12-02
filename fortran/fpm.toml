@@ -1,0 +1,32 @@
+name = "fortlib"
+version = "0.1.0"
+
+[install]
+library = true   # fpm install で .so も lib/ に配置する
+
+[build]
+auto-executables = false
+
+[library]
+source-dir = "src"
+type = "shared"   # ctypes から読めるよう共有ライブラリ(.so)としてビルド
+
+[[executable]]
+name = "hello"
+source-dir = "app"
+main = "hello.f90"
+
+[[executable]]
+name = "sum_args"
+source-dir = "app"
+main = "sum_args.f90"
+
+[[executable]]
+name = "stats_stdin"
+source-dir = "app"
+main = "stats_stdin.f90"
+
+[[executable]]
+name = "heat1d"
+source-dir = "app"
+main = "heat1d.f90"
