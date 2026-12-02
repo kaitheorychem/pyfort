@@ -6,6 +6,7 @@ library = true   # fpm install で .so も lib/ に配置する
 
 [build]
 auto-executables = false
+auto-tests = false
 
 [library]
 source-dir = "src"
@@ -30,3 +31,13 @@ main = "stats_stdin.f90"
 name = "heat1d"
 source-dir = "app"
 main = "heat1d.f90"
+
+[[test]]
+name = "test_capi"
+source-dir = "test"
+main = "test_capi.f90"
+
+[[test]]
+name = "bench_capi"
+source-dir = "test"
+main = "bench_capi.f90"

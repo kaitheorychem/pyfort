@@ -1,25 +1,18 @@
-"""各例で共通: fpm でビルド&インストールし、成果物のパスを返す"""
+"""各例で共通: Fortran をビルドし、成果物のパスを返す"""
 
-import subprocess
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-FORTRAN_DIR = ROOT / "fortran"
-PREFIX = FORTRAN_DIR / ".local"
+sys.path.insert(0, str(ROOT))
+from build_fortran import PREFIX, build as _build  # noqa: E402
+
 BIN_DIR = PREFIX / "bin"
 LIB_DIR = PREFIX / "lib"
 
 
 def build() -> None:
-    """fpm install で fortran/.local/{bin,lib} に実行ファイルと .so を配置する。
-    変更がなければ fpm 側で 'up to date' になるので毎回呼んでも速い。"""
-    subprocess.run(
-        ["fpm", "install", "--prefix", str(PREFIX)],
-        cwd=FORTRAN_DIR,
-        check=True,
-        capture_output=True,
-        text=True,
-    )
+    _build()
 
 
 def exe(name: str) -> Path:
