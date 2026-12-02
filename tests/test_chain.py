@@ -58,3 +58,11 @@ def test_int_list_input_accepted():
     c = Chain(3)
     c.positions = [1, 2, 3]  # list / int でも変換される
     np.testing.assert_array_equal(c.positions, [1.0, 2.0, 3.0])
+
+
+def test_optional_args():
+    # 全点の変位が 1 だと両端のバネだけが伸びるので energy = k
+    for kwargs, expected in [({}, 1.0), ({"k": 3.0}, 3.0), ({"dt": 1e-3}, 1.0), ({"k": 0.5, "dt": 1e-3}, 0.5)]:
+        c = Chain(5, **kwargs)
+        c.positions = np.ones(5)
+        assert c.energy == expected, kwargs

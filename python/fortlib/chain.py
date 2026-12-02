@@ -19,8 +19,8 @@ class Chain:
     """
 
     def __init__(self, n: int, k: float | None = None, dt: float | None = None):
-        # optional 引数は C API の規約 (<=0 でデフォルト) に変換
-        h = _capi.chain_create(n, k or -1.0, dt or -1.0)
+        # None はそのまま NULL として渡り、Fortran 側で「省略」になる
+        h = _capi.chain_create(n, _capi.optional(k), _capi.optional(dt))
         if not h:
             raise ValueError(f"n は 2 以上にしてください (n={n})")
         self._h = h

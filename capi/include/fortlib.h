@@ -10,8 +10,8 @@ extern "C" {
 #define FORTLIB_ERR_NULL (-1)  /* ハンドルが NULL */
 #define FORTLIB_ERR_SIZE (-2)  /* 配列長が合わない */
 
-/* chain: 両端固定のバネ鎖。k <= 0, dt <= 0 ならデフォルト値。失敗時 NULL */
-void *fortlib_chain_create(int n, double k, double dt);
+/* chain: 両端固定のバネ鎖。k, dt は NULL ならデフォルト値。n < 2 なら NULL を返す */
+void *fortlib_chain_create(int n, const double *k, const double *dt);
 void  fortlib_chain_destroy(void *h);
 int   fortlib_chain_size(void *h);
 int   fortlib_chain_set_positions(void *h, int n, const double *x);
