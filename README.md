@@ -7,7 +7,10 @@ pythonからfortran使う場合のための連携方法を調査
 ## 準備・実行
 
 ```bash
-sudo apt install gfortran   # Fortran コンパイラ
+sudo apt install gfortran   # Fortran コンパイラ (Ubuntu)
+                            # macOS (MacPorts): sudo port install gcc15 のあと、どちらか
+                            #   sudo port select --set gcc mp-gcc15   (gfortran という名前を作る)
+                            #   export FPM_FC=gfortran-mp-15          (fpm にコンパイラ名を教える)
 uv tool install fpm         # fpm (PyPI 配布版, 0.12.0 で確認)
 uv sync                     # numpy, pytest, fortlib (python/ 以下) をインストール
 
@@ -27,7 +30,7 @@ fortran/src/core/       Fortran 担当: 自由に書く (派生型, x(:), option
         ↓
 fortran/src/capi/       Python 担当: bind(C) への機械的な 1対1 変換 (整理はしない)
 fortran/include/        Python 担当: C ヘッダ (他言語向けの仕様書を兼ねる)
-        ↓ fpm で libfortlib.so にまとめてビルド
+        ↓ fpm で libfortlib.so (macOS は .dylib) にまとめてビルド
 python/fortlib/         Python 担当: ctypes で読み、使いやすく整理 (クラス, numpy, 例外)
   _capi.py              .h と 1対1 の生の宣言
   chain.py              Python らしいクラス
@@ -55,6 +58,9 @@ python/fortlib/         Python 担当: ctypes で読み、使いやすく整理 
   (Jupyter など) がその後に新しいシンボルを引くとセグフォする。`build_fortran.py` は staging に
   install して変更分だけ `os.replace` で差し替えることで回避している。
   ただし読み込み済みのプロセスに新しい `.so` を反映するには再起動が必要。
+- fpm がコンパイラを見つけられないと `<ERROR> *run*:Invalid command line` という分かりにくいエラーになる。
+  MacPorts / Homebrew は `gfortran-mp-15` / `gfortran-15` のようなバージョン付きの名前で入るので、
+  `FPM_FC` で名前を指定するか、`gfortran` という名前を用意する。
 - fpm のデフォルトは debug ビルド。性能を見るときは `--profile release`。
 - 発散チェックで `any(abs(x) > big)` と書くと NaN を見逃す (NaN との比較は常に偽)。
   `.not. all(abs(x) <= big)` と書く。

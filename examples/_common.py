@@ -15,5 +15,11 @@ def build() -> None:
     _build()
 
 
+def shared_lib(name: str) -> Path:
+    """OS に応じた共有ライブラリのパス (Linux: .so, macOS: .dylib, Windows: .dll)"""
+    ext = {"darwin": "dylib", "win32": "dll"}.get(sys.platform, "so")
+    return LIB_DIR / f"lib{name}.{ext}"
+
+
 def exe(name: str) -> Path:
     return BIN_DIR / name
