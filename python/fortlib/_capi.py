@@ -2,12 +2,15 @@
 
 import ctypes
 import os
+import sys
 from pathlib import Path
 
 import numpy as np
 from numpy.ctypeslib import ndpointer
 
-_DEFAULT = Path(__file__).resolve().parents[2] / "fortran" / ".local" / "lib" / "libfortlib.so"
+# 共有ライブラリの拡張子は OS で違う (Linux: .so, macOS: .dylib, Windows: .dll)
+_LIBNAME = {"darwin": "libfortlib.dylib", "win32": "libfortlib.dll"}.get(sys.platform, "libfortlib.so")
+_DEFAULT = Path(__file__).resolve().parents[2] / "fortran" / ".local" / "lib" / _LIBNAME
 LIB_PATH = Path(os.environ.get("FORTLIB_PATH", _DEFAULT))
 
 if not LIB_PATH.exists():
