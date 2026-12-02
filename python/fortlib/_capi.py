@@ -1,4 +1,4 @@
-"""C API (fortran/include/fortlib.h) の生の宣言。ここは .h と 1対1 で機械的に対応させる。"""
+"""C API (capi/include/fortlib.h) の生の宣言。ここは .h と 1対1 で機械的に対応させる。"""
 
 import ctypes
 import os
@@ -10,7 +10,7 @@ from numpy.ctypeslib import ndpointer
 
 # 共有ライブラリの拡張子は OS で違う (Linux: .so, macOS: .dylib, Windows: .dll)
 _LIBNAME = {"darwin": "libfortlib.dylib", "win32": "libfortlib.dll"}.get(sys.platform, "libfortlib.so")
-_DEFAULT = Path(__file__).resolve().parents[2] / "fortran" / ".local" / "lib" / _LIBNAME
+_DEFAULT = Path(__file__).resolve().parents[2] / "capi" / ".local" / "lib" / _LIBNAME
 LIB_PATH = Path(os.environ.get("FORTLIB_PATH", _DEFAULT))
 
 if not LIB_PATH.exists():

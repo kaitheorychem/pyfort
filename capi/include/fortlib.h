@@ -1,4 +1,4 @@
-/* fortlib C API (fortran/src/capi/ と対応。変更したら両方直す) */
+/* fortlib C API (capi/src/capi_chain.f90 と対応。変更したら両方直す) */
 #ifndef FORTLIB_H
 #define FORTLIB_H
 #ifdef __cplusplus

@@ -1,85 +1,155 @@
 # pythonからのfortran連携調査
 pythonからfortran使う場合のための連携方法を調査
 
-- Python: [uv](https://docs.astral.sh/uv/) で管理 (`pyproject.toml`)
-- Fortran: [fpm](https://fpm.fortran-lang.org/) で管理 (`fortran/fpm.toml`)
+Fortran ライブラリが主体 (fpm でビルド・テスト・配布) で、Python はその利用者の一つ、という想定。
+Fortran → **C 互換 API (`bind(C)`)** → Python (ctypes) の3層にする。
 
-## 準備・実行
+```
+fortran/   Fortran 担当   core パッケージ (fpm)。普通の Fortran で書く
+   ↓ fpm の path 依存
+capi/      Python 担当    C API パッケージ (fpm)。core を bind(C) に 1対1 で変換するだけ
+   ↓ uv run build_fortran.py  →  capi/.local/lib/libfortlib.so (macOS は .dylib)
+python/    Python 担当    fortlib パッケージ。ctypes で読み、使いやすく整理する
+```
+
+## 準備
 
 ```bash
-sudo apt install gfortran   # Fortran コンパイラ (Ubuntu)
-                            # macOS (MacPorts): sudo port install gcc15 のあと、どちらか
-                            #   sudo port select --set gcc mp-gcc15   (gfortran という名前を作る)
-                            #   export FPM_FC=gfortran-mp-15          (fpm にコンパイラ名を教える)
-uv tool install fpm         # fpm (PyPI 配布版, 0.12.0 で確認)
-uv sync                     # numpy, pytest, fortlib (python/ 以下) をインストール
-
-uv run build_fortran.py     # Fortran をビルドして fortran/.local/{bin,lib,include} に配置
-uv run run_all.py           # 例を全部実行
-uv run pytest               # Python 層のテスト
-cd fortran && fpm test test_capi                        # C API 層のテスト
-cd fortran && fpm test bench_capi --profile release     # core 直接 vs C API 経由の速度比較
+sudo apt install gfortran   # Ubuntu
+uv tool install fpm         # fpm (0.12.0 で確認)
+uv sync                     # numpy, pytest, fortlib をインストール
 ```
 
-## 採用する構成 (例6)
+macOS (MacPorts) はコンパイラが `gfortran-mp-15` という名前で入るので、どちらかを実行する:
 
-Fortran ライブラリが主体で fpm でビルド・テスト・配布し、Python はその利用者の一つ、という想定。
-
-```
-fortran/src/core/       Fortran 担当: 自由に書く (派生型, x(:), optional など何でも可)
-        ↓
-fortran/src/capi/       Python 担当: bind(C) への機械的な 1対1 変換 (整理はしない)
-fortran/include/        Python 担当: C ヘッダ (他言語向けの仕様書を兼ねる)
-        ↓ fpm で libfortlib.so (macOS は .dylib) にまとめてビルド
-python/fortlib/         Python 担当: ctypes で読み、使いやすく整理 (クラス, numpy, 例外)
-  _capi.py              .h と 1対1 の生の宣言
-  chain.py              Python らしいクラス
+```bash
+export FPM_FC=gfortran-mp-15             # fpm と build_fortran.py にコンパイラ名を教える
+sudo port select --set gcc mp-gcc15      # または gfortran という名前を作る
 ```
 
-### C API 層の規約
-- 派生型は **ハンドル** (`void*`) で渡す。`create`/`destroy` で寿命管理 (`c_loc` / `c_f_pointer`)
-- 配列は **長さ + 先頭アドレス**。明示形状 `x(n)` で受けて core の `x(:)` にそのまま渡す (コピーなし)
+> `fpm install` を `--prefix` なしで実行すると `~/.local` にインストールされるので注意。
+> このリポジトリでは `fpm install` を直接使う必要はない。
+
+---
+
+## 1. Fortran だけでビルド・実行する (`fortran/`)
+
+Fortran 担当が普段使うのはここだけ。C API や Python のことは知らなくてよい。
+
+```bash
+cd fortran
+fpm build             # ライブラリとデモをビルド
+fpm run chain_demo    # デモを実行 (app/chain_demo.f90)
+fpm test              # テスト (test/test_chain.f90)
+```
+
+| ファイル | 内容 |
+|---|---|
+| `fortran/src/chain_mod.f90` | 本体 (派生型・`x(:)`・optional 引数など、普通の Fortran) |
+| `fortran/app/chain_demo.f90` | 単体で動かすデモ |
+| `fortran/test/test_chain.f90` | テスト |
+
+Fortran 担当へのお願いは1つだけ: **`src/` の中では `error stop` / `stop` を使わず、エラーはエラーコード (`ierr` など) で返す**。
+`stop` すると Python から呼んだときに Python ごと終了してしまう。
+
+## 2. C API 層 (`capi/`)
+
+Python 担当が書く。core の手続きを **1対1 で `bind(C)` に変換するだけ** で、整理や使いやすさは Python 層でやる。
+`capi/fpm.toml` で `fortran/` を依存に指定しているので、ここでビルドすると core も一緒にビルドされる。
+
+```bash
+cd capi
+fpm build                                 # core + C API をビルド (確認用)
+fpm test test_capi                        # core 直接と C API 経由で結果が一致するか
+fpm test bench_capi --profile release     # core 直接と C API 経由の速度比較
+```
+
+| ファイル | 内容 |
+|---|---|
+| `capi/src/capi_chain.f90` | `bind(C)` への変換 |
+| `capi/include/fortlib.h` | C ヘッダ (他言語向けの仕様書を兼ねる)。`capi_chain.f90` と手で揃える |
+| `capi/test/` | テストとベンチマーク |
+
+### 変換の規約
+- 派生型は **ハンドル** (`void*`) で渡す。`create`/`destroy` で寿命を管理 (`c_loc` / `c_f_pointer`)
+- 配列は **長さ + 先頭アドレス**。`x(n)` で受けて core の `x(:)` にそのまま渡す (コピーなし)
 - optional 引数は「負なら省略」などの規約で変換
-- 戻り値は int ステータス (0 正常 / 負 API層 / 正 core のエラー)。Python 側で例外に変換
-- **ライブラリ内で `error stop` / `stop` を使わない** (Python プロセスごと落ちる)。core 側にもお願いが必要
+- 戻り値は int ステータス (0 正常 / 負 C API 層のエラー / 正 core のエラー)
 
-### パフォーマンス (実測)
-- **C API 層の中継コストはゼロ同然**: core 直接呼び出しとの差は計測ノイズ (±4%) 以内。
-  1要素×1ステップを100万回呼ぶ最悪ケースでも差なし (`bench_capi`)
-- **Python → ctypes の呼び出しは 1回 ~0.5–1 µs** (ex7)。Python のループで細かく呼ぶと効くので、
-  `run(nsteps)` のように Fortran 側でまとめて回す粒度の API にする
-- コピーが発生するのは: core が `allocatable` 引数を要求する場合 / 2次元配列を C順で渡す場合 (`order='F'` で持つ)
+### Python 用の共有ライブラリを作る
 
-### 他言語から
-`examples/c/use_chain.c` が C から直接呼ぶ例 (コンパイル方法はファイル先頭)。
+```bash
+uv run build_fortran.py    # リポジトリ直下で実行
+```
+
+1. `capi/` で fpm を実行し、core と C API をまとめた静的ライブラリ `libfortlib.a` を作る
+2. gfortran でそれを 1つの共有ライブラリ `capi/.local/lib/libfortlib.so` (macOS は `.dylib`) に変換する
+3. 中身が変わったときだけ差し替える
+
+fpm の `type = "shared"` を使わないのは、fpm がパッケージごとに別々の `.so` を作る
+(`libfortlib.so` が `libfortlib_core.so` を探しに行き、見つからずに読み込めない) ため。
+
+## 3. Python から使う (`python/fortlib/`)
+
+```bash
+uv run build_fortran.py          # 共有ライブラリを作る (Fortran を変更したら毎回)
+uv run examples/use_chain.py     # 使用例
+uv run pytest                    # テスト (先頭で build_fortran.py を自動で実行する)
+```
+
+```python
+import numpy as np
+from fortlib import Chain
+
+with Chain(100, k=2.0, dt=1e-3) as chain:
+    chain.positions = np.sin(np.linspace(0, np.pi, 100))
+    chain.run(10_000)
+    print(chain.energy)
+```
+
+| ファイル | 内容 |
+|---|---|
+| `python/fortlib/_capi.py` | `fortlib.h` と 1対1 の ctypes 宣言 |
+| `python/fortlib/chain.py` | Python らしいクラス (numpy, 例外, with 文) |
+| `tests/test_chain.py` | pytest |
+| `examples/use_chain.py` | 使用例 |
+| `examples/bench_call_overhead.py` | Python からの呼び出しコストの計測 |
+| `examples/c/use_chain.c` | C から直接呼ぶ例 (他言語から使う場合の代表) |
+
+**Fortran を変更して再ビルドしたら、Python (Jupyter のカーネルなど) を再起動する**。
+読み込み済みのプロセスは古いライブラリを使い続ける。
+
+---
+
+## パフォーマンス (実測)
+- **C API 層を挟むコストはない**: core を直接呼んだ場合との差は計測のばらつき (±6%) の範囲で、
+  どちらが速いかも毎回入れ替わる。1要素×1ステップを100万回呼ぶ最悪ケースでも同じ (`bench_capi`)
+- **Python → Fortran の呼び出しは 1回 0.4〜1 µs** (`bench_call_overhead.py`)。
+  Python のループで細かく呼ぶと効くので、`run(nsteps)` のように Fortran 側でまとめてループする関数にする
+- コピーが起きるのは、core が `allocatable` 引数を要求する場合と、2次元配列を C順で渡す場合 (`order='F'` で持つ)
 
 ## ハマりどころ
-- **`fpm install` は変更がなくても毎回ファイルを上書きする**。`.so` を読み込み済みのプロセス
-  (Jupyter など) がその後に新しいシンボルを引くとセグフォする。`build_fortran.py` は staging に
-  install して変更分だけ `os.replace` で差し替えることで回避している。
-  ただし読み込み済みのプロセスに新しい `.so` を反映するには再起動が必要。
 - fpm がコンパイラを見つけられないと `<ERROR> *run*:Invalid command line` という分かりにくいエラーになる。
-  MacPorts / Homebrew は `gfortran-mp-15` / `gfortran-15` のようなバージョン付きの名前で入るので、
-  `FPM_FC` で名前を指定するか、`gfortran` という名前を用意する。
-- fpm のデフォルトは debug ビルド。性能を見るときは `--profile release`。
+  `FPM_FC` でコンパイラ名を指定する
+- `fpm install` は変更がなくても毎回ファイルを上書きする。読み込み済みの `.so` を上書きされた
+  プロセスはセグフォする。`build_fortran.py` は変わったときだけ別ファイルに差し替えることで回避している
+- fpm のデフォルトは debug ビルド。性能を見るときは `--profile release`
 - 発散チェックで `any(abs(x) > big)` と書くと NaN を見逃す (NaN との比較は常に偽)。
-  `.not. all(abs(x) <= big)` と書く。
+  `.not. all(abs(x) <= big)` と書く
 
-## 例一覧
+## 比較用: 不採用の方式 (`comparison/`)
 
-| 例 | Python 側 | Fortran 側 | 方法 |
-|---|---|---|---|
-| 1 | `examples/ex1_hello.py` | `fortran/app/hello.f90` | `subprocess` で起動し標準出力を受け取る |
-| 2 | `examples/ex2_args.py` | `fortran/app/sum_args.f90` | コマンドライン引数で値を渡す / 終了コードでエラー検知 |
-| 3 | `examples/ex3_stdin.py` | `fortran/app/stats_stdin.f90` | 標準入力で大量データを流し込む |
-| 4 | `examples/ex4_file_io.py` | `fortran/app/heat1d.f90` | namelist 入力ファイル → 計算 → 出力ファイルを numpy で読む |
-| 5 | `examples/ex5_ctypes.py` | `fortran/src/fortlib.f90` | `bind(C)` で書いた関数を `ctypes` で直接呼ぶ最小例 |
-| 6 | `examples/ex6_capi_package.py` | `fortran/src/{core,capi}/` | **採用構成**: core → C API 層 → Python パッケージ |
-| 7 | `examples/ex7_bench_call_overhead.py` | 同上 | Python からの呼び出し粒度と速度 |
+調査の過程で試した方式。本命の構成とは独立していて、消しても影響はない。
 
-### 検討したが採用しなかったもの
-- **f2py** (numpy 同梱): Fortran 側の改造なしで Python から呼べて手軽だが、ビルドを f2py (meson) が持つので
-  fpm と二重管理になる。Python 専用で、core のわかりにくいインターフェイスがそのまま見える。
-- **gfort2py**: `bind(C)` なしで fpm の `.so` + `.mod` を読めるが、Python 専用・gfortran 専用で、
-  `.mod` 形式は gfortran のバージョンで変わりうる。
-- **subprocess (例1〜4)**: 既存の大きなプログラムを丸ごと回すなら有力。細かい呼び出しには不向き。
+```bash
+uv run comparison/run_all.py
+```
+
+| 例 | 方法 | 不採用の理由 |
+|---|---|---|
+| ex1〜4 | `subprocess` で実行ファイルを起動 (標準出力 / 引数 / 標準入力 / ファイル) | 起動コストが大きく細かい呼び出しに向かない。既存の大きなプログラムを丸ごと回すなら有力 |
+| ex5 | `bind(C)` を Fortran 本体に直接書いて ctypes で呼ぶ | Fortran 担当に `bind(C)` を書いてもらう必要がある (本命は C API 層を分離) |
+
+ほかに検討したもの:
+- **f2py** (numpy 同梱): Fortran を改造せずに Python から呼べるが、ビルドを f2py (meson) が持つので fpm と二重管理になる。Python 専用
+- **gfort2py**: `bind(C)` なしで呼べるが、Python 専用・gfortran 専用で、`.mod` の形式は gfortran のバージョンで変わりうる

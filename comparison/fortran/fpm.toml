@@ -1,0 +1,13 @@
+# 比較用 (不採用の方式の例)。本命の構成は ../../fortran, ../../capi を参照
+name = "comparison"
+version = "0.1.0"
+
+[install]
+library = true
+
+[build]
+auto-executables = true
+auto-tests = false
+
+[library]
+type = "shared"   # ex5 で ctypes から読むため

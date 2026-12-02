@@ -1,4 +1,5 @@
-"""例7: Python からの呼び出し粒度とパフォーマンス
+"""Python からの呼び出し粒度とパフォーマンス
+    uv run examples/bench_call_overhead.py
 
 同じ合計 N ステップを
   (a) Python から run(1) を N 回呼ぶ
@@ -10,12 +11,7 @@ import time
 
 import numpy as np
 
-from _common import build
-
-build()
-
-from fortlib import Chain  # noqa: E402
-from fortlib import _capi  # noqa: E402
+from fortlib import Chain, _capi
 
 
 def bench(f):
