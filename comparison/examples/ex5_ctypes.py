@@ -9,7 +9,7 @@ from numpy.ctypeslib import ndpointer
 from _common import build, shared_lib
 
 build()
-lib = ctypes.CDLL(str(shared_lib("fortlib")))
+lib = ctypes.CDLL(str(shared_lib("comparison")))
 
 # --- 関数の型を宣言 (間違えると落ちるので重要) ---
 f64 = ctypes.c_double

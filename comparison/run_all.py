@@ -1,4 +1,7 @@
-"""examples/ex*.py を順番に全部実行する (例ごとに別プロセス)"""
+"""比較用の例 comparison/examples/ex*.py を順番に全部実行する (例ごとに別プロセス)
+
+    uv run comparison/run_all.py
+"""
 
 import subprocess
 import sys

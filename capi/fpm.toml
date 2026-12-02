@@ -1,0 +1,27 @@
+# C API パッケージ (Python 担当が書く)
+#   core (../fortran) を依存として取り込み、bind(C) の関数を足しただけのパッケージ。
+#   fpm build / fpm test はここで実行できる。
+#   Python から使う .so/.dylib は、リポジトリ直下で `uv run build_fortran.py` を実行して作る
+#   (fpm が作る静的ライブラリ libfortlib.a (core 込み) を 1つの共有ライブラリに変換する)。
+name = "fortlib"
+version = "0.1.0"
+
+[dependencies]
+fortlib_core = { path = "../fortran" }
+
+[install]
+library = true   # fpm install で libfortlib.a を lib/ に置く (build_fortran.py が使う)
+
+[build]
+auto-executables = false
+auto-tests = false
+
+[[test]]
+name = "test_capi"
+source-dir = "test"
+main = "test_capi.f90"
+
+[[test]]
+name = "bench_capi"
+source-dir = "test"
+main = "bench_capi.f90"

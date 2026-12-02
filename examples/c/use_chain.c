@@ -1,6 +1,7 @@
 /* 他言語からの利用例: C から直接 fortlib を呼ぶ
- *   gcc use_chain.c -I../../fortran/include -L../../fortran/.local/lib -lfortlib \
- *       -Wl,-rpath,$PWD/../../fortran/.local/lib -lm -o use_chain */
+ * 事前にリポジトリ直下で `uv run build_fortran.py` を実行しておく。このディレクトリで:
+ *   gcc use_chain.c -I../../capi/include -L../../capi/.local/lib -lfortlib \
+ *       -Wl,-rpath,$PWD/../../capi/.local/lib -lm -o use_chain && ./use_chain */
 #include <math.h>
 #include <stdio.h>
 #include "fortlib.h"

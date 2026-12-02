@@ -1,4 +1,6 @@
 .venv/
 __pycache__/
-fortran/build/
-fortran/.local/
+.pytest_cache/
+build/
+.local/
+examples/c/use_chain

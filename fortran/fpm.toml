@@ -1,43 +1,10 @@
-name = "fortlib"
+# Fortran 担当のパッケージ (Python / C API のことは知らなくてよい)
+#   fpm build              ライブラリとデモをビルド
+#   fpm run chain_demo     デモを実行
+#   fpm test               テスト
+name = "fortlib_core"
 version = "0.1.0"
 
-[install]
-library = true   # fpm install で .so も lib/ に配置する
-
 [build]
-auto-executables = false
-auto-tests = false
-
-[library]
-source-dir = "src"
-type = "shared"   # ctypes から読めるよう共有ライブラリ(.so)としてビルド
-
-[[executable]]
-name = "hello"
-source-dir = "app"
-main = "hello.f90"
-
-[[executable]]
-name = "sum_args"
-source-dir = "app"
-main = "sum_args.f90"
-
-[[executable]]
-name = "stats_stdin"
-source-dir = "app"
-main = "stats_stdin.f90"
-
-[[executable]]
-name = "heat1d"
-source-dir = "app"
-main = "heat1d.f90"
-
-[[test]]
-name = "test_capi"
-source-dir = "test"
-main = "test_capi.f90"
-
-[[test]]
-name = "bench_capi"
-source-dir = "test"
-main = "bench_capi.f90"
+auto-executables = true   # app/*.f90 を自動で実行ファイルにする
+auto-tests = true         # test/*.f90 を自動でテストにする
