@@ -1,0 +1,3 @@
+# pythonからのfortran連携調査
+pythonからfortran使う場合のための連携方法を調査
+
