@@ -8,3 +8,12 @@ version = "0.1.0"
 [build]
 auto-executables = true   # app/*.f90 を自動で実行ファイルにする
 auto-tests = true         # test/*.f90 を自動でテストにする
+
+[extra.fdoc]
+project = "My Project"
+src_dir = ["./src"]
+output_dir = "./doc"
+display = ["public", "private"]
+source = true
+graph = true
+front_page_file = "README.md"
