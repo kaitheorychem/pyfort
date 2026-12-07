@@ -17,7 +17,7 @@ program test_capi
   call run(c, 1000, ierr)
   e_direct = energy(c)
 
-  h = fortlib_chain_create(n, 2d0, -1d0)
+  h = fortlib_chain_create(n, k=2d0)   ! dt は省略 (C からは NULL)
   call check(fortlib_chain_set_positions(h, n, x0) == 0, 'set_positions')
   call check(fortlib_chain_run(h, 1000) == 0, 'run')
   call check(fortlib_chain_energy(h, e_capi) == 0, 'energy')
@@ -29,10 +29,24 @@ program test_capi
   call check(fortlib_chain_run(h, -1) == 1, 'nsteps<0 -> 1')
   call check(fortlib_chain_set_positions(h, n-1, x0) == -2, 'size mismatch -> -2')
   call check(fortlib_chain_run(c_null_ptr, 1) == -1, 'null handle -> -1')
-  call check(.not. c_associated(fortlib_chain_create(1, 0d0, 0d0)), 'n<2 -> NULL')
+  call check(.not. c_associated(fortlib_chain_create(1)), 'n<2 -> NULL')
   call fortlib_chain_destroy(h)
+
+  ! optional 引数: 省略すると core のデフォルト (k=1)、渡すとその値になる
+  ! 全点の変位が 1 だと両端のバネだけが伸びるので energy = k
+  call check(energy_of(fortlib_chain_create(5)) == 1d0, 'k omitted -> default 1')
+  call check(energy_of(fortlib_chain_create(5, k=3d0)) == 3d0, 'k=3 passed')
   print '(a)', 'test_capi: all passed'
 contains
+  real(8) function energy_of(hh)
+    type(c_ptr), intent(in) :: hh
+    real(8) :: ones(5)
+    integer :: st
+    ones = 1d0
+    st = fortlib_chain_set_positions(hh, 5, ones)
+    st = fortlib_chain_energy(hh, energy_of)
+    call fortlib_chain_destroy(hh)
+  end function
   subroutine check(ok, msg)
     logical, intent(in) :: ok
     character(*), intent(in) :: msg

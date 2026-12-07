@@ -11,7 +11,8 @@ int main(void) {
     double x[N], v[N], e0, e1;
     for (int i = 0; i < N; i++) x[i] = sin(M_PI * i / (N - 1));
 
-    void *h = fortlib_chain_create(N, 2.0, 1e-3);
+    double k = 2.0, dt = 1e-3;
+    void *h = fortlib_chain_create(N, &k, &dt);   /* 省略するなら NULL */
     if (!h) return 1;
     fortlib_chain_set_positions(h, N, x);
     fortlib_chain_energy(h, &e0);

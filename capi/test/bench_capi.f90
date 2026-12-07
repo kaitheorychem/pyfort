@@ -26,7 +26,8 @@ program bench_capi
     call cpu_time(t1); td = t1 - t0
     e = energy(c)
 
-    h = fortlib_chain_create(n, -1d0, -1d0); st = fortlib_chain_set_positions(h, n, x0)
+    h = fortlib_chain_create(n)
+    st = fortlib_chain_set_positions(h, n, x0)
     call cpu_time(t0)
     do i = 1, calls
       st = fortlib_chain_run(h, nsteps)
